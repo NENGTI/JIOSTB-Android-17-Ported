@@ -2,6 +2,10 @@
 
 Set aside about an hour and a half. Do not cut the power while TWRP is working.
 
+**Download the right thing.** You need the installer: [this ZIP](https://github.com/NENGTI/JIOSTB-Android-17-Ported/archive/refs/heads/main.zip), or the green
+**Code** button and then **Download ZIP** on the project page. Extract it and open PowerShell in that folder. **Do not download the kernel
+files from the Releases page**: they do nothing by themselves, and the installer fetches the kernel when your box needs it.
+
 1. **Look first.** `.\Install-AOSP17.ps1 check` changes nothing and tells you what would stop the install.
 2. **Start.** `.\Install-AOSP17.ps1`. Read the warning and type `I ACCEPT`. Only the exact word counts, here and later.
 3. **Checks.** Model, partitions, unlock state, flash wear, TWRP. A failed check ends the run and nothing has changed.

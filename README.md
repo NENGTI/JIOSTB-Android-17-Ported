@@ -6,6 +6,14 @@ Installs [Franklin OS r20](https://github.com/Massacre80/franklin-os) (AOSP 17 T
 > **This can permanently damage the box.** There is no official repair tool for it. Everything on the box is erased during
 > the install. Read [DISCLAIMER.md](DISCLAIMER.md) first. Nobody but you is responsible for the result.
 
+## Download
+
+**[Download the installer (ZIP)](https://github.com/NENGTI/JIOSTB-Android-17-Ported/archive/refs/heads/main.zip)**, or press the green **Code** button and then **Download ZIP**. Extract
+it and follow [docs/INSTALL.md](docs/INSTALL.md).
+
+**Do not download the kernel from the Releases page.** You cannot install it by itself. If your box needs it, the installer
+downloads it and puts it in the right place.
+
 ## What has been tested, and what has not
 
 | | JHSC200 (C200) | JHSD200 (D200) |
@@ -28,10 +36,12 @@ Installs [Franklin OS r20](https://github.com/Massacre80/franklin-os) (AOSP 17 T
   [JioSTB-JHS-C200-D200-TWRP](https://github.com/NENGTI/JioSTB-JHS-C200-D200-TWRP) and then continues by itself.
 - A **working USB stick, 8 GB or larger**, FAT32 or exFAT, in the **blue USB 3.0 port**. Files on it are kept.
 - A PC with Python 3.8+, `adb`, and about 8 GB free. On Windows also Git for Windows, if TWRP must be installed.
-- The installer downloads the rest after asking, including the C200 kernel. That kernel and its
-  [complete source](https://github.com/NENGTI/JIOSTB-Android-17-Ported/releases/tag/kernel-c200-r20) are published here too.
+- Nothing else. The installer downloads the other files after asking, including the C200 kernel. The
+  [kernel release](https://github.com/NENGTI/JIOSTB-Android-17-Ported/releases/tag/kernel-c200-r20) is only there for the installer and for developers.
 
 ## Use
+
+In the extracted folder:
 
 ```powershell
 .\Install-AOSP17.ps1 check       # only looks, changes nothing
