@@ -28,7 +28,8 @@ Installs [Franklin OS r20](https://github.com/Massacre80/franklin-os) (AOSP 17 T
   [JioSTB-JHS-C200-D200-TWRP](https://github.com/NENGTI/JioSTB-JHS-C200-D200-TWRP) and then continues by itself.
 - A **working USB stick, 8 GB or larger**, FAT32 or exFAT, in the **blue USB 3.0 port**. Files on it are kept.
 - A PC with Python 3.8+, `adb`, and about 8 GB free. On Windows also Git for Windows, if TWRP must be installed.
-- **C200 only:** the C200 kernel, which has no download yet. See [payload/README.md](payload/README.md).
+- The installer downloads the rest after asking, including the C200 kernel. That kernel and its
+  [complete source](https://github.com/NENGTI/JIOSTB-Android-17-Ported/releases/tag/kernel-c200-r20) are published here too.
 
 ## Use
 

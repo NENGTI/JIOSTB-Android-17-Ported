@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0, 2026-12-25 (still not used for a complete install on a real box)
+
+- The C200 kernel is published with its complete source, and the installer downloads it. C200 owners no longer need any file from
+  elsewhere.
+- The installer puts the kernel together with r20's own loader on the PC and accepts only the exact result that runs on the test box.
+
 ## 0.10.0, 2026-12-25 (still not used for a complete install on a real box)
 
 - The installer roots the box itself: after the system is installed, Magisk patches the public r20 boot image on the box. The ready-made

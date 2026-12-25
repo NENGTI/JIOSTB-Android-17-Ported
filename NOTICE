@@ -8,7 +8,7 @@ This license covers the files in this repository, except:
   Copyright The Android Open Source Project, Apache License 2.0, with AndroidX, Material Components, SetupDesign and ZXing
   (all Apache License 2.0). Modified by NENGTI in 2026. Not made or approved by Google.
 - apps/franklin-settings-helper.bsdiff: changes to an app by Massacre80, whose rights are not affected.
-- l1/kernel: patches to the Linux kernel, GPL-2.0.
+- l1/kernel, and the C200 kernel and its source on the Releases page: Linux kernel, GPL-2.0.
 
 It does not cover the software the installer downloads or you supply: Franklin OS (kernel GPL-2.0, home app GPL-3.0, AOSP parts
 Apache-2.0; see its repository), TWRP (GPL-3.0), Magisk (GPL-3.0), and Jio, Amlogic and Widevine components, which belong to

@@ -8,6 +8,7 @@
 - **[JFC-Group / Bihaan Sen](https://github.com/JFC-Group/Housekeeping-PoC)**: the meaning of the bootloader's `lock` value.
 - **[ilikechocopies](https://github.com/ilikechocopies/sideload-jiostb)**: turning on adb on Jio boxes.
 - **[TeamWin](https://twrp.me)**: TWRP. **[topjohnwu](https://github.com/topjohnwu/Magisk)**: Magisk.
+- **The Linux kernel developers, [LineageOS](https://github.com/LineageOS) and Amlogic**: the kernel and drivers the C200 kernel is built from.
 - **Google**: AOSP, and the public Widevine test clips and test licence server used by the playback tests.
 
 

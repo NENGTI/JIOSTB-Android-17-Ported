@@ -242,13 +242,13 @@ def setup():
     shutil.copytree(os.path.join(ROOT, "docs"), tmp + "/docs"); os.makedirs(tmp + "/payload")
     device.SIZES.update(SMALL); payload.DIR = tmp + "/payload"
     real = open
-    for k in ("r20_zip", "boot", "kernel_c200", "magisk"):
+    for k in ("r20_zip", "boot", "kernel_image_c200", "kernel_c200", "magisk"):
         b = (b"ANDROID!P" if k == "boot" else b"") + os.urandom(MB); m = payload.MANIFEST[k]
         if k == "kernel_c200":
             m["raw_sha256"] = h(b); KERNEL["c200"] = b; b = gzip.compress(b)
         if k == "boot":
             KERNEL["d200"] = b[9:]
-        m.update(size=len(b), sha256=h(b)); real(payload.path(k), "wb").write(b)
+        m.update({} if k == "kernel_c200" else {"size": len(b), "sha256": h(b)}); real(payload.path(k), "wb").write(b)
     for k in list(payload.MANIFEST):
         if not payload.MANIFEST[k]["required"]:
             del payload.MANIFEST[k]
