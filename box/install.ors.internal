@@ -1,0 +1,9 @@
+print JHS17: installing Android 17. Do not unplug the box or the stick.
+cmd /system/bin/sh /cache/jhs17/preflight.sh
+cmd /system/bin/sh /cache/jhs17/wipe_keep.sh
+install @ZIP@
+cmd /system/bin/sh /cache/jhs17/flash_boot.sh
+cmd /system/bin/sh /cache/jhs17/root.sh
+cmd /system/bin/sh /cache/jhs17/wipe_keep.sh
+cmd /system/bin/sh /cache/jhs17/seed.sh
+reboot

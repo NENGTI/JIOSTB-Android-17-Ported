@@ -1,0 +1,28 @@
+--- a/drivers/media/common/codec_mm/dmabuf_manage.c
++++ b/drivers/media/common/codec_mm/dmabuf_manage.c
+@@ -44,6 +44,15 @@
+ module_param(secmem_legacy_keep_pool, int, 0644);
+ 
+ static u32 dmabuf_manage_version;
++/*
++ * franklin: version reported to userspace by DMABUF_MANAGE_VERSION / _V_VERSION only.
++ * The 5.15 Codec2 secure pool (libmediahal_videodec) refuses version 1 ("Invalid
++ * mSecmemVersion is 1"), which this driver reports on boards below 4 GB. Raising
++ * dmabuf_manage_version instead also moves the secure heap to the V3 TA commands,
++ * which the JHSC200's stock secmem TA lacks. 0 = unchanged behaviour.
++ */
++static int dmabuf_manage_report_version;
++module_param(dmabuf_manage_report_version, int, 0644);
+ static u32 secure_vdec_config = 0x7C;
+ 
+ #define  DEVICE_NAME "secmem"
+@@ -2298,6 +2307,9 @@
+ 	u32 version = AML_DMA_BUF_MANAGER_VERSION;
+ 	u64 addr = codec_mm_managed_max_addr();
+ 
++	if (dmabuf_manage_report_version > 0)
++		return dmabuf_manage_report_version;
++
+ 	if (dmabuf_manage_version >= AML_DMA_BUF_MANAGER_VERSION)
+ 		return version;
+ 

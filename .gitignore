@@ -1,0 +1,8 @@
+backups/
+payload/*
+!payload/README.md
+!payload/manifest.json
+__pycache__/
+*.log
+adb.exe
+Adb*.dll

@@ -1,0 +1,61 @@
+Subject: [PATCH] codec_mm: franklin: keep 12MB secure pool for legacy v16 OEMCrypto
+
+JHSC200/franklin runs a 2021 Widevine stack (OEMCrypto API 16) whose secmem
+trusted app rejects the v2 Secmem CMD 294 init with 0xffff0006
+(TEEC_ERROR_BAD_PARAMETERS) rather than the adt3 Android-13 TA's in-band 0x1010
+status. The existing legacy fallback therefore clears the 0x100 pool bit for our
+session (pool_config = config & ~0x100U), leaving the 12 MB 4K secure pool to the
+userspace SecureVdecPool. But our v16 OEMCrypto decrypts straight into the kernel
+Secmem session's handles, so DecryptCENC lands in a 4 MB session the decoder does
+not read from -> OEMCrypto_DecryptCENC status 28, secure decode fails.
+
+Add a runtime-tunable module param (default off = stock behaviour) that keeps the
+12 MB pool for this session after the legacy CMD 250 fallback, matching how the
+kernel already treats the 0x1010 TAs. Toggle at
+/sys/module/aml_media/parameters/secmem_legacy_keep_pool before playback.
+
+This is candidate 1 of tools/franklin_os_port/STACK_PORT_SCOPE.md. It is unproven;
+re-run the debug capture after flashing to see whether DecryptCENC advances past
+status 28. If not, candidate 2 (force legacy phys-addr resolution in
+secure_heap_mmap for legacy_init pools) is the next step.
+
+Target tree: LineageOS/android_kernel_amlogic_common_drivers, branch lineage-24.0
+File: drivers/media/common/codec_mm/dmabuf_manage.c
+---
+diff --git a/drivers/media/common/codec_mm/dmabuf_manage.c b/drivers/media/common/codec_mm/dmabuf_manage.c
+--- a/drivers/media/common/codec_mm/dmabuf_manage.c
++++ b/drivers/media/common/codec_mm/dmabuf_manage.c
+@@ -33,6 +33,16 @@
+ static int dmabuf_manage_debug = 1;
+ module_param(dmabuf_manage_debug, int, 0644);
+
++/*
++ * JHSC200/franklin: keep the 12 MB secure pool for the kernel Secmem session
++ * when the v2 CMD 294 init has fallen back to legacy CMD 250, so our 2021 v16
++ * OEMCrypto (whose secmem TA answers 0xffff0006, not the adt3 0x1010) decrypts
++ * into this session's handles instead of a 4 MB pool the decoder never reads.
++ * Runtime-tunable, default off = unchanged stock behaviour.
++ */
++static int secmem_legacy_keep_pool;
++module_param(secmem_legacy_keep_pool, int, 0644);
++
+ static u32 dmabuf_manage_version;
+ static u32 secure_vdec_config = 0x7C;
+
+@@ -1396,6 +1406,15 @@ static int dmabuf_manage_secure_v2_init(struct secure_pool_info *pool, u32 flags
+ 		if (inv_arg.ret == TEEC_SUCCESS &&
+ 		    param[3].u.value.a == TA_SECMEM_V2_INIT_STATUS_LEGACY_OEMCRYPTO)
+ 			pool_config = config;
+
++		/*
++		 * franklin: our secmem TA rejects CMD 294 with 0xffff0006 instead
++		 * of the adt3 0x1010, so the heuristic above misses it. When
++		 * secmem_legacy_keep_pool is set, keep the 12 MB pool for this
++		 * (OEMCrypto) session regardless of the reported status.
++		 */
++		if (secmem_legacy_keep_pool)
++			pool_config = config;
++
+ 		pr_info("%s TA_SECMEM_V2_CMD_INIT (294) failed with 0x%x, falling back to legacy CMD 250\n",
+ 			__func__, res ? (u32)res : (u32)param[3].u.value.a);
+ 		in_len = 0;

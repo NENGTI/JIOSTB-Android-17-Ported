@@ -1,0 +1,7 @@
+print JHS17: checks and backup. Nothing on the box is changed. Do not unplug.
+cmd /system/bin/sh /cache/jhs17/check.sh
+mount /data
+set tw_storage_path /data/media/0
+backup D jhs17_@SID@
+cmd /system/bin/sh /cache/jhs17/save.sh
+reboot

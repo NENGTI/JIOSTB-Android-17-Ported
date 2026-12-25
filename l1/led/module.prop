@@ -1,0 +1,6 @@
+id=jhsc200_led
+name=JHSC200 front light
+version=1.0
+versionCode=1
+author=aosp17-franklin
+description=C200 only. Green while on, red flash on remote keys, red in standby, green blinking during the start.

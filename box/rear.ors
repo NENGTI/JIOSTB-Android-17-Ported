@@ -1,0 +1,3 @@
+print JHS17: rear button test passed. Returning to Android.
+cmd /system/bin/sh /cache/jhs17/rear.sh
+reboot

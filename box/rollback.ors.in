@@ -1,0 +1,5 @@
+print JHS17: restoring the previous system. Keep the backup stick plugged in. Do not unplug.
+cmd /system/bin/sh /cache/jhs17/rollback_pre.sh
+restore @DATA_BACKUP@ D
+cmd /system/bin/sh /cache/jhs17/rollback_post.sh
+reboot
