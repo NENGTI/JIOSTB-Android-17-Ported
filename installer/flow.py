@@ -1,6 +1,6 @@
 """The install, step by step. Every step is remembered, so running the installer again continues where it stopped."""
-import glob, os, re, secrets, shutil, subprocess, time
-from . import device as dev, l1, payload
+import glob, os, re, secrets, shutil, subprocess, sys, time
+from . import device as dev, l1, payload, update
 from .core import (J, ROOT, Adb, Session, Stop, ask, fetch, find_box, gate, need, ok, pause, say, sha256, title, warn)
 
 BOX = os.path.join(ROOT, "box")
@@ -23,13 +23,13 @@ def is_mine(sid):
 def boot_id(a): return a.root("cat /proc/sys/kernel/random/boot_id")
 
 
-def wait_boot(s, old, minutes, what):
+def wait_boot(s, old, minutes, what, mine=None):
     """Wait for this session's box to finish a NEW boot. Its address may have changed."""
     say(f"waiting for the box ({what}, up to {minutes} minutes)")
     end, tick = time.time() + minutes * 60, 0
     while time.time() < end:
         try:
-            a = find_box(s.d.get("want"), s.d.get("serial"), is_mine(s.id))
+            a = find_box(s.d.get("want"), s.d.get("serial"), mine or is_mine(s.id))
             if a and boot_id(a) != old and a.prop("sys.boot_completed") == "1":
                 time.sleep(25)                              # adb restarts as root shortly after the boot is complete
                 a.connect()
@@ -450,13 +450,29 @@ def cmd_check(want):
         (warn if p else ok)(f"stick {st['mount']}: {p or 'usable'}")
 
 
+def on_android17(want):
+    a = find_box(want)
+    return a if a and "aosp_franklin" in a.prop("ro.build.fingerprint") else None
+
+
+def cmd_update(want):
+    a = first_box(want)
+    if "aosp_franklin" not in a.prop("ro.build.fingerprint"):
+        raise Stop("this box does not run Android 17 yet. Run the installer without \"update\"")
+    update.run(a, want, sys.modules[__name__])
+
+
 def cmd_run(want, sid=None, new=False):
     old = sorted(glob.glob(os.path.join(ROOT, "backups", "*", "state.json")))
     if not sid and not new and old:
         sid = os.path.basename(os.path.dirname(old[-1]))
     if sid and not re.fullmatch(r"[0-9]{8}_[0-9]{6}", sid):
         raise Stop("that is not a session id")
+    if not sid and on_android17(want):                              # a fresh download of the installer, on a finished box
+        return cmd_update(want)
     s = Session(sid or time.strftime("%Y%m%d_%H%M%S"))
+    if s.done("kept") and on_android17(want):
+        return cmd_update(want)
     if s.done("kept"):
         raise Stop(f"session {s.id} is finished. Use --new for another box, or: install.py tests / rollback")
     say(f"session {s.id}" + (", finished steps: " + ", ".join(s.d["done"]) if s.d["done"] else ""))
@@ -475,7 +491,7 @@ def cmd_run(want, sid=None, new=False):
         a = first_box(want or s.d.get("serial"))
         d, model = check_box(a)
         if model is None:
-            raise Stop("this box already runs Android 17. There is no old system left to back up")
+            return cmd_update(want or a.serial)
         s.save(model=model, serial=a.serial)
         if d["bootloader"] != "unlocked" or not twrp_state(a, d, model, s):
             run_twrp_installer(a, model, s)

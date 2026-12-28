@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0, 2026-12-29 (update only tested on a simulated box)
+
+- A box that already runs Android 17 from this installer can be updated: run the new version and it replaces only the changed fix files,
+  after asking. Nothing is erased. Before, the installer stopped. The old files come back if playback gets worse or the box restarts again.
+
 ## 0.12.0, 2026-12-29 (still not used for a complete install on a real box)
 
 - C200: protected video no longer stops now and then with "something went wrong". The secure input pool is 12 MB instead of 4 MB, and

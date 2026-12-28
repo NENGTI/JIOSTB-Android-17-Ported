@@ -12,6 +12,11 @@ LICENCE = "https://proxy.uat.widevine.com/proxy?video_id=GTS_HW_SECURE_ALL&provi
 WV = "https://storage.googleapis.com/wvmedia/cenc/"
 CLIPS = {"h264_drm.mp4": WV + "h264/tears/tears_h264_high_1080p_20000.mp4", "hevc_drm.mp4": WV + "hevc/tears/tears_hevc_1080p_10000.mp4"}
 SETTINGS = "com.android.tv.settings"
+# C200: r20 calls every box JHSD200; show the real model name. Netflix refuses the box (-13) without the last value, which is from its own Jio firmware.
+MODEL_MODULE = {
+    "system.prop": "".join(f"ro.product.{x}model=JHSC200\n" for x in ("", "odm.", "product.", "system.", "system_dlkm.", "system_ext.", "vendor.", "vendor_dlkm."))
+                   + "ro.vendor.nrdp.modelgroup=JHSC200\n",
+    "module.prop": "id=jhsc200_model\nname=JHSC200 model name\nversion=1\nversionCode=1\nauthor=aosp17-franklin\ndescription=Shows the real model name\n"}
 
 
 def harvest(adb, dest):
@@ -113,13 +118,10 @@ chmod 755 /data/adb/post-fs-data.d/10jhs_l1.sh /data/adb/service.d/10jhs_l1.sh""
     adb.root("chmod 755 /data/adb/service.d/20jhs_tweaks.sh")
     if model != "c200":
         return
-    # r20 calls every box JHSD200; show the real model name
     m = "/data/adb/modules/jhsc200_model"
-    parts = ("", "odm.", "product.", "system.", "system_dlkm.", "system_ext.", "vendor.", "vendor_dlkm.")
     adb.root(f"mkdir -p {m}")
-    adb.push_text("".join(f"ro.product.{x}model=JHSC200\n" for x in parts)
-                  + "ro.vendor.nrdp.modelgroup=JHSC200\n", m + "/system.prop")   # Netflix: value of the box's own Jio firmware
-    adb.push_text("id=jhsc200_model\nname=JHSC200 model name\nversion=1\nversionCode=1\nauthor=aosp17-franklin\ndescription=Shows the real model name\n", m + "/module.prop")
+    for n, text in MODEL_MODULE.items():
+        adb.push_text(text, f"{m}/{n}")
     adb.root(f"chmod 755 {m}; chmod 644 {m}/*.prop")
 
 

@@ -45,12 +45,15 @@ In the extracted folder:
 
 ```powershell
 .\Install-AOSP17.ps1 check       # only looks, changes nothing
-.\Install-AOSP17.ps1             # install, or continue where it stopped
+.\Install-AOSP17.ps1             # install, continue where it stopped, or update a box that is finished
 .\Install-AOSP17.ps1 tests       # playback tests on a box that already runs Android 17
 .\Install-AOSP17.ps1 rollback    # back to the old system
 ```
 
 On Linux or macOS use `python3 install.py` with the same words. Add `--box 192.168.x.y` if the box is not found.
+**Already installed an older version?** Download the installer again and run it. It sees that the box is finished and only replaces the
+fix files that changed; nothing is erased. See [Updating](docs/INSTALL.md#updating).
+
 Step by step: [docs/INSTALL.md](docs/INSTALL.md). If something goes wrong: [docs/RECOVERY.md](docs/RECOVERY.md).
 
 ## How it protects the box

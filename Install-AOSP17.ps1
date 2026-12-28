@@ -1,4 +1,4 @@
-# Android 17 for the Jio JHSC200 / JHSD200. Usage: .\Install-AOSP17.ps1 [run|check|tests|rollback] [--box 192.168.x.y]
+# Android 17 for the Jio JHSC200 / JHSD200. Usage: .\Install-AOSP17.ps1 [run|update|check|tests|rollback] [--box 192.168.x.y]
 # "python3" on Windows is often only a Microsoft Store shortcut, so each candidate is tried for real.
 $ErrorActionPreference = 'Stop'
 $py = $null

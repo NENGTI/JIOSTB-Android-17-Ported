@@ -31,6 +31,18 @@ files from the Releases page**: they do nothing by themselves, and the installer
 On trial, **the rear button or three failed starts erase Android 17 and bring the old system back**. After `KEEP` they
 only repair the boot image. Do not unplug the box repeatedly while it starts during the trial.
 
+## Updating
+
+For a box that got Android 17 from this installer and was accepted with `KEEP`. Download the new ZIP, extract it and run
+`.\Install-AOSP17.ps1` as before. You do not need the old folder for this, but keep its `backups`: they are your way back to the old system.
+
+The installer lists the fix files that are different and asks first. Apps, sign-ins, settings, the system and the boot image are not
+touched, and no USB stick is needed. The box plays the test videos, restarts once and plays them again. If a test that passed before now
+fails, or the box restarts again before the update is confirmed, the old files come back. The apps (settings, button mapper, HD fixes)
+and the Android system itself are not part of an update.
+
+If the box is still on trial, answer `KEEP` in the folder you installed from first.
+
 ## Doing it by hand
 
 The method is Massacre80's: TWRP, Format Data, install the ZIP, write the boot image to **boot** only, Format Data again

@@ -10,8 +10,8 @@ from installer.core import Stop, warn
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("command", nargs="?", default="run", choices=["run", "check", "tests", "rollback"],
-                   help="run: install, or continue an install. check: read-only checks. tests: playback tests. rollback: back to the old system")
+    p.add_argument("command", nargs="?", default="run", choices=["run", "update", "check", "tests", "rollback"],
+                   help="run: install, continue an install, or update a finished box. update: only update. check: read-only checks. tests: playback tests. rollback: back to the old system")
     p.add_argument("--box", help="address of the box, for example 192.168.1.50 (default: search)")
     p.add_argument("--session", help="continue this session (default: the latest)")
     p.add_argument("--new", action="store_true", help="start a new session")
@@ -22,7 +22,7 @@ def main():
         if o.command == "run":
             flow.cmd_run(o.box, o.session, o.new)
         else:
-            {"check": flow.cmd_check, "tests": flow.cmd_tests, "rollback": flow.cmd_rollback}[o.command](o.box)
+            {"update": flow.cmd_update, "check": flow.cmd_check, "tests": flow.cmd_tests, "rollback": flow.cmd_rollback}[o.command](o.box)
     except Stop as e:
         warn("STOPPED: " + str(e))
         return 1

@@ -6,7 +6,7 @@ from unittest import mock
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from installer import core, device, flow, l1, payload
+from installer import core, device, flow, l1, payload, update
 
 MB = 1 << 20
 made = []
@@ -95,6 +95,9 @@ ro.build.fingerprint) echo {"Jio/aosp_franklin/franklin:17/X" if a17 else "Jio/s
             os.remove(ors)
         os.makedirs(f"{self.r}/data/local/tmp", exist_ok=True)
         self.stubs()
+        for _ in range(2 if "twice" in self.fail else 1):
+            if os.path.exists(f"{self.r}/data/adb/post-fs-data.d/05jhs_update.sh"):
+                self.sh(f"sh {self.r}/data/adb/post-fs-data.d/05jhs_update.sh")
 
     def twrp(self):
         ors = f"{self.r}/cache/recovery/openrecoveryscript"
@@ -237,6 +240,36 @@ def play(box, answers=(), **kw):
     return out
 
 
+def finished(model="c200", led=True, phase="kept"):
+    """A box after an install with an older version."""
+    b = Box(model); b.fw = "a17"; b.w("blk/by-name/boot", new_boot(b)); b.stubs()
+    for d in ("data/local/jhs17/teetz", "data/adb/service.d", "data/adb/modules/jhsc200_model", "data/adb/modules/jhsc200_led", "cache/jhs17"):
+        os.makedirs(f"{b.r}/{d}", exist_ok=True)
+    b.w("cache/jhs17/phase", phase.encode() + b"\n"); b.w("data/local/jhs17/model", model.encode() + b"\n")
+    b.w("data/adb/service.d/10jhs_l1.sh", b"x"); b.w(f"data/local/jhs17/teetz/{device.WIDEVINE_TA}", bytes(32) + bytes.fromhex("3003"))
+    for p in ("local/jhs17/apply.sh", "local/jhs17/liboemcrypto.so", "adb/modules/jhsc200_model/system.prop"):
+        b.w("data/" + p, b"old " + p.encode())
+    if not led:
+        b.w("data/adb/modules/jhsc200_led/remove", b"")
+    return b
+
+
+def files(b):
+    """Everything in /data and the partitions, without the update's own backup folder and adb's temporary files."""
+    rel = [os.path.relpath(os.path.join(p, f), b.r) for d in ("data", "blk") for p, _, fs in os.walk(f"{b.r}/{d}") for f in fs]
+    return {r: b.rd(r) for r in rel if "jhs17_prev" not in r and "/local/tmp" not in r}
+
+
+def upgrade(b, yes=True, worse=False, **kw):
+    runs = []
+
+    def tests(a, clips):
+        runs.append(1)
+        return {"x": {"ok": not (worse and len(runs) == 2)}, "hdcp": {"ok": None}}
+    with mock.patch.object(update, "ask", lambda q, word="YES": yes), mock.patch.object(l1, "playback_tests", tests), mock.patch.object(update, "ROOT", core.ROOT):
+        return play(b, **kw)
+
+
 def setup():
     core.ROOT = flow.ROOT = tmp = tempfile.mkdtemp(prefix="jhsroot")
     shutil.copytree(os.path.join(ROOT, "docs"), tmp + "/docs"); os.makedirs(tmp + "/payload")
@@ -355,6 +388,22 @@ def main():
         t("D200: complete install, rooted with its own kernel, failsafe seeded", r == "" and boot_is(b, new_boot(b)) and b.rd("data/adb/jhs17_model") == b"d200\n" and os.path.exists(f"{b.r}/data/adb/service.d/00jhs_failsafe.sh"), r)
         b = Box("d200", fail=["no_boot"]); r = play(b); t("D200: rear button restores everything", stock(b) and userdata(b) and "old system" in r, r)
         device.TWRP[rec] = "c200"
+
+        for model in ("c200", "d200"):
+            b = finished(model); old = files(b); r = upgrade(b); now = files(b)
+            diff = {k for k in now if now[k] != old.get(k)}
+            t(f"update {model.upper()}: only the changed fix files; no install question, one restart", r == "" and set(old) <= set(now) and b.boots == 1 and b.seen == []
+              and now["data/local/jhs17/apply.sh"] == open(l1.SRC + "/apply.sh", "rb").read() and len(diff) == (9 if model == "c200" else 2)
+              and os.access(f"{b.r}/data/adb/service.d/20jhs_tweaks.sh", os.X_OK), (r, b.boots, b.seen, sorted(diff)))
+            r = upgrade(b); t("  second run: already up to date, no restart", r == "" and b.boots == 1 and files(b) == now, r)
+        b = finished(led=False); r = upgrade(b); t("update: a removed light module stays removed", r == "" and not os.path.exists(f"{b.r}/data/adb/modules/jhsc200_led/service.sh"), r)
+        for name, box, kw, want in (("playback gets worse", {}, dict(worse=True), "undone"), ("answer is no", {}, dict(yes=False), "stopped by you"), ("still on trial", dict(phase="trial"), {}, "trial")):
+            b = finished(**box); old = files(b); r = upgrade(b, **kw)
+            t(f"update, {name}: files as before", files(b) == old and want in r, r)
+        b = finished(); b.fail = {"twice"}; old = files(b); r = upgrade(b)
+        t("update, box restarts twice: old files come back by themselves", files(b) == old and "old files" in r, r)
+        b = finished(); os.remove(f"{b.r}/data/local/jhs17/model"); old = files(b); r = upgrade(b)
+        t("update: Android 17 from somewhere else is refused", files(b) == old and "do not come from this installer" in r, r)
 
         b = Box(stick=False, emmc=32 * 10 ** 9); r = play(b)
         t("big box, backup on the box: complete install", r == "" and boot_is(b, new_boot(b)) and "BOX" in b.seen and os.path.exists(f"{b.r}/data/media/0/JHS17"), r)
