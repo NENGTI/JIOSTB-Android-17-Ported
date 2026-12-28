@@ -19,6 +19,9 @@ bind $D/libsecmem.so /vendor/lib/libsecmem.so $V
 bind $D/liboemcrypto.so /vendor/lib/liboemcrypto.so $V
 bind $D/c2-ext.policy /vendor/etc/seccomp_policy/android.hardware.amlogic.media.c2@1.2-extended-seccomp-policy $C
 while read p v; do [ -n "$p" ] && echo $v > /sys/module/aml_media/parameters/$p; done < $D/kparams
+# Secure video input pool of 12 MB instead of 4 MB: the small one ran full on large frames and playback stopped.
+P=/sys/class/dmabuf_manage/dmabuf_manage_config
+[ -w $P ] && echo "dmabuf_manage.secure_vdec_config=380" > $P
 # 2. Infrared key map of this board's remote.
 bind $D/remote.kl /vendor/usr/keylayout/Vendor_0001_Product_0001.kl u:object_r:vendor_keylayout_file:s0
 fi

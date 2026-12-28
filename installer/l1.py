@@ -117,7 +117,8 @@ chmod 755 /data/adb/post-fs-data.d/10jhs_l1.sh /data/adb/service.d/10jhs_l1.sh""
     m = "/data/adb/modules/jhsc200_model"
     parts = ("", "odm.", "product.", "system.", "system_dlkm.", "system_ext.", "vendor.", "vendor_dlkm.")
     adb.root(f"mkdir -p {m}")
-    adb.push_text("".join(f"ro.product.{x}model=JHSC200\n" for x in parts), m + "/system.prop")
+    adb.push_text("".join(f"ro.product.{x}model=JHSC200\n" for x in parts)
+                  + "ro.vendor.nrdp.modelgroup=JHSC200\n", m + "/system.prop")   # Netflix: value of the box's own Jio firmware
     adb.push_text("id=jhsc200_model\nname=JHSC200 model name\nversion=1\nversionCode=1\nauthor=aosp17-franklin\ndescription=Shows the real model name\n", m + "/module.prop")
     adb.root(f"chmod 755 {m}; chmod 644 {m}/*.prop")
 

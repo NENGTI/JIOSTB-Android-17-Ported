@@ -19,6 +19,11 @@
  *           is parameter sets is remembered; the next frame is decrypted at offset +csd_len and the CSD copied to offset 0.
  *           The libsecmem shim adds csd_len to the frame size the decoder queues.
  *   MODE 8: mode 7 + pre-write region sizing (block.unused=len, state=1: kernel renews the handle if the frame outgrew it).
+ *   MODE 9: mode 8 + regions sized up front. The TA pool is a ring: a freed region is reusable only once every older one is
+ *           freed too, and a session gets 512 handles in total (tools/secmem_shim/pooltest). In mode 8 every growth step
+ *           therefore lost memory until the video ended, the pool filled up and the TA answered 28 (apps: "something went
+ *           wrong" now and then). Now each input buffer gets a PRESIZE region on its first use (a CopyBuffer of zeros) and
+ *           is renewed only for a frame larger than that. 8 buffers x 1 MB needs the 12 MB pool: secure_vdec_config 0x17c.
  *   (/dev/secmem is not reachable from hal_drm_widevine under SELinux; mmap of the dmabuf fd is.)
  * All other exports resolve from the real library (DT_NEEDED, renamed SONAME) inside the teetz bind mount.
  */
@@ -116,7 +121,7 @@ static void publish_paddr(int fd, const char *who) {
 
 /* MODE 8: before writing len bytes into this dmabuf, let the kernel (patch 0001) swap in a fresh TA handle when the frame
  * outgrows the region the TA sized on this handle's first write. Returns the TA handle to write to (0 on failure). */
-static uint32_t prepare_handle(int fd, uint32_t len) {
+__attribute__((unused)) static uint32_t prepare_handle(int fd, uint32_t len) {
     static int logged;
     volatile block_info *b = (volatile block_info *)mmap(0, 4096, 3, 1, fd, 0);
     if ((long)b == -1) return 0;
@@ -127,6 +132,46 @@ static uint32_t prepare_handle(int fd, uint32_t len) {
     if (h != h0 && logged++ < 12) LOGI("renew: frame %u bytes outgrew handle %#x -> fresh handle %#x", len, h0, h);
     return h;
 }
+
+#if MODE >= 9
+#ifndef PRESIZE
+#define PRESIZE 0x100000
+#endif
+/* What the TA allocated for this buffer, kept in the buffer's own block page past the kernel's struct. The kernel zeroes
+ * the page for every new buffer, so nothing stale survives (TA handle ids repeat after about 30 pools). */
+typedef struct { uint32_t magic, handle, len; } region_note;
+#define NOTE(b) ((volatile region_note *)((volatile char *)(b) + 0x800))
+#define NOTE_MAGIC 0x4a485243
+static uint32_t region_get(volatile block_info *b) { return NOTE(b)->magic == NOTE_MAGIC && NOTE(b)->handle == b->handle ? NOTE(b)->len : 0; }
+static void region_set(int fd, uint32_t h, uint32_t len) {   /* after the first successful write, which fixes the size */
+    volatile block_info *b = (volatile block_info *)mmap(0, 4096, 3, 1, fd, 0); if ((long)b == -1) return;
+    if (b->handle == h && !region_get(b)) { NOTE(b)->handle = h; NOTE(b)->len = len; NOTE(b)->magic = NOTE_MAGIC; }
+    munmap((void *)b, 4096);
+}
+/* Returns the TA handle to write need bytes to. A buffer without a region, or with one that is too small, asks the kernel
+ * for a fresh handle: it renews only when block.unused exceeds the last value it saw, so a rising number is passed. */
+static uint32_t prepare_region(uint32_t session, int fd, uint32_t need) {
+    static uint32_t seq = 0x01000000, logged; static uint8_t zero[PRESIZE];
+    static copy_fn copy; if (!copy) copy = (copy_fn)real("_oecc93");
+    volatile block_info *b = (volatile block_info *)mmap(0, 4096, 3, 1, fd, 0);
+    if ((long)b == -1) return 0;
+    uint32_t h0 = b->handle, have = region_get(b), size = b->size;
+    if (have && need <= have) { munmap((void *)b, 4096); return h0; }
+    b->unused = __atomic_add_fetch(&seq, 1, __ATOMIC_RELAXED); b->state = 1; munmap((void *)b, 4096);
+    b = (volatile block_info *)mmap(0, 4096, 3, 1, fd, 0); if ((long)b == -1) return 0; munmap((void *)b, 4096);   /* kernel acts */
+    b = (volatile block_info *)mmap(0, 4096, 3, 1, fd, 0); if ((long)b == -1) return 0;                              /* restores a hidden handle */
+    uint32_t h = b->handle; munmap((void *)b, 4096);
+    int pr = -1;
+    if (need <= PRESIZE && size >= PRESIZE && copy) {
+        struct { int version, numFds, numInts, h; } nh = { 12, 0, 1, (int)h };
+        DestBufferDesc d; d.type = 1; d.buffer.secure.handle = &nh; d.buffer.secure.handle_length = PRESIZE; d.buffer.secure.offset = 0;
+        pr = copy(session, zero, PRESIZE, &d, 3 /* first + last subsample */);
+        if (!pr) region_set(fd, h, PRESIZE);
+    }
+    if (logged < 40) { logged++; LOGI("region: handle %#x (%u bytes) -> %#x for a %u-byte frame, presize %d", h0, have, h, need, pr); }
+    return h;
+}
+#endif
 
 static int dest_fd(const DestBufferDesc *d) {
     const native_handle_t *nh = (const native_handle_t *)d->buffer.secure.handle;
@@ -220,6 +265,9 @@ int _oecc105(uint32_t session, const SampleDesc *samples, size_t n, const void *
         merged = g_csd_len;
     }
 #endif
+#if MODE >= 9
+    uint32_t rh[MAXS], rl[MAXS]; int rf[MAXS]; int nr = 0;
+#endif
 #if MODE >= 8
     if (changed) {   /* size each destination's TA region for what is about to be written */
         for (size_t i = 0; i < n; i++) {
@@ -229,12 +277,19 @@ int _oecc105(uint32_t session, const SampleDesc *samples, size_t n, const void *
             size_t need = 0;
             for (size_t k = i; k < n; k++) if (dest_fd(&samples[k].buffers.output_descriptor) == fd) {
                 size_t e = tmp[k].buffers.output_descriptor.buffer.secure.offset + tmp[k].buffers.input_data_length; if (e > need) need = e; }
+#if MODE >= 9
+            uint32_t h = prepare_region(session, fd, (uint32_t)need); if (h) { rf[nr] = fd; rh[nr] = h; rl[nr++] = (uint32_t)need; }
+#else
             uint32_t h = prepare_handle(fd, (uint32_t)need);
+#endif
             if (h) for (size_t k = i; k < n; k++) if (dest_fd(&samples[k].buffers.output_descriptor) == fd) nhs[k].h = (int)h;
         }
     }
 #endif
     int r = f(session, changed ? tmp : samples, n, pattern);
+#if MODE >= 9
+    if (!r) for (int i = 0; i < nr; i++) region_set(rf[i], rh[i], rl[i]);
+#endif
     if (r) LOGE("DecryptCENC -> %d (mode %d, translated %d)", r, MODE, changed);
 #if MODE >= 7
     if (merged) { LOGI("CSD merge: %zu CSD bytes prepended to a %zu-byte sample (%zu subsamples, %zu samples) -> %d", merged,
@@ -262,13 +317,21 @@ int _oecc93(uint32_t session, const uint8_t *data, size_t len, const DestBufferD
 #if MODE >= 5
     struct { int version, numFds, numInts, h; } nh1 = { 12, 0, 1, (int)v };
 #if MODE >= 8
+#if MODE >= 9
+    uint32_t need = v ? (uint32_t)(out->buffer.secure.offset + len) : 0;
+    if (v) { uint32_t h = prepare_region(session, dest_fd(out), need); if (h) nh1.h = (int)h; }
+#else
     if (v) { uint32_t h = prepare_handle(dest_fd(out), (uint32_t)(out->buffer.secure.offset + len)); if (h) nh1.h = (int)h; }
+#endif
 #endif
     if (v) d.buffer.secure.handle = &nh1;
 #else
     if (v) d.buffer.secure.handle = (void *)v;
 #endif
     int r = f(session, data, len, v ? &d : out, flags);
+#if MODE >= 9
+    if (!r && v) region_set(dest_fd(out), (uint32_t)nh1.h, need);
+#endif
     if (r) LOGE("CopyBuffer -> %d (mode %d, translated %d)", r, MODE, v != 0);
 #if MODE >= 7
     if (!r && v && is_csd(data, len)) {   /* H.264 sends SPS and PPS as two CSD buffers: accumulate */

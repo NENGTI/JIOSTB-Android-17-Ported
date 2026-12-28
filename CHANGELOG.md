@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0, 2026-12-29 (still not used for a complete install on a real box)
+
+- C200: protected video no longer stops now and then with "something went wrong". The secure input pool is 12 MB instead of 4 MB, and
+  each input buffer gets 1 MB up front instead of growing step by step until the pool is full.
+- C200: Netflix opens instead of saying it is not compatible with the device (-13).
+
 ## 0.11.0, 2026-12-25 (still not used for a complete install on a real box)
 
 - The C200 kernel is published with its complete source, and the installer downloads it. C200 owners no longer need any file from
